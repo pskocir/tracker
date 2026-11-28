@@ -7,6 +7,8 @@ App estática (`index.html` + `assets/`) con Supabase como backend.
 - **Proyecto Supabase:** `eohagescjwjtudanasvp`
 - **Tabla:** `public.tasks`
 
+> El link anterior `https://tracker-b4c.pages.dev` redirige automáticamente a `https://promiedo.pages.dev`.
+
 ## Deploy
 
 El sitio necesita `index.html` y `assets/` (logo). Para no publicar los `.sql`:
