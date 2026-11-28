@@ -822,7 +822,8 @@
       PRECO: 0.50,
       PREV:  0.65,
       EI:    0.50,
-      TV:    1
+      TV:    1,
+      INST:  1
     };
 
     // Descripciones bonitas (leyenda)
@@ -831,7 +832,8 @@
       PRECO: 'Precorrectivo',
       PREV: 'Preventivo',
       EI:  'Entrega insumos',
-      TV:  'Tareas varias'
+      TV:  'Tareas varias',
+      INST: 'Instalación'
     };
 
     // Colores para cada tipo (en fondo claro) — se invierten en oscuro vía CSS vars
@@ -840,7 +842,8 @@
       PRECO: '#8b5cf6',
       PREV: '#06b6d4',
       EI:  '#22c55e',
-      TV:  '#f59e0b'
+      TV:  '#f59e0b',
+      INST: '#ec4899'
     };
 
     // Colores en fondo oscuro se invierten automáticamente con CSS vars
@@ -1171,7 +1174,8 @@ async function handleAuth(e) {
             PRECO: Number(row.preco) || 0,
             PREV:  Number(row.prev)  || 0,
             EI:    Number(row.ei)    || 0,
-            TV:    Number(row.tv)    || 0
+            TV:    Number(row.tv)    || 0,
+            INST:  Number(row.inst)  || 0
           }
         };
       }
@@ -1191,7 +1195,8 @@ async function handleAuth(e) {
         preco: Number(entry.counts.PRECO) || 0,
         prev: Number(entry.counts.PREV)  || 0,
         ei:   Number(entry.counts.EI)    || 0,
-        tv:   Number(entry.counts.TV)    || 0
+        tv:   Number(entry.counts.TV)    || 0,
+        inst: Number(entry.counts.INST)  || 0
       }];
 
       let result;
@@ -1378,7 +1383,7 @@ async function handleAuth(e) {
 
       // Inicializar entrada si no existe (primer toque en un día nuevo)
       if (!data[selectedDay]) {
-        data[selectedDay] = { workDay: null, counts: { CORR: 0, PRECO: 0, PREV: 0, EI: 0, TV: 0 } };
+        data[selectedDay] = { workDay: null, counts: { CORR: 0, PRECO: 0, PREV: 0, EI: 0, TV: 0, INST: 0 } };
       }
 
       const loadCard = document.getElementById('loadCard');
@@ -1434,10 +1439,9 @@ async function handleAuth(e) {
       const entry = data[selectedDay];
       if (!entry || !entry.counts) { detailCard.style.display = 'none'; return; }
 
-      // Asegurar que counts tenga todos los tipos
-      if (!entry.counts.CORR && !entry.counts.PRECO && !entry.counts.PREV &&
-          entry.counts.EI === undefined && !entry.counts.TV) {
-        entry.counts = { CORR: 0, PRECO: 0, PREV: 0, EI: 0, TV: 0 };
+      // Asegurar que counts tenga todos los tipos (sin pisar valores existentes)
+      for (const type of Object.keys(TASK_VALUES)) {
+        if (typeof entry.counts[type] !== 'number') entry.counts[type] = 0;
       }
 
       // Solo mostrar si hay alguna carga o es laboral
@@ -1647,10 +1651,10 @@ async function handleAuth(e) {
       if (!data[key]) {
         if (isDefaultWork) {
           // Lu-Vi: por defecto laborales → workDay = true
-          data[key] = { workDay: true, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0 } };
+          data[key] = { workDay: true, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
         } else {
           // Sa/Do: por defecto no laborales → workDay = false
-          data[key] = { workDay: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0 } };
+          data[key] = { workDay: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
         }
         saveData();
         renderAll();
@@ -1705,12 +1709,12 @@ async function handleAuth(e) {
 
       // Crear entrada si no existe
       if (!data[selectedDay]) {
-        data[selectedDay] = { workDay: null, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0 } };
+        data[selectedDay] = { workDay: null, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
       }
 
       const entry = data[selectedDay];
       if (!entry.counts) {
-        entry.counts = { CORR:0, PRECO:0, PREV:0, EI:0, TV:0 };
+        entry.counts = { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 };
       }
       if (entry.counts[type] === undefined) {
         entry.counts[type] = 0;

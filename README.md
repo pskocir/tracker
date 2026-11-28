@@ -22,6 +22,7 @@ Solo hace falta si cambia `index.html`. Los `.sql` no se despliegan.
 | `migrate-to-iso.sql` | Base vieja (fechas DD-MM-YYYY) | Normaliza `day` a ISO, RLS inicial |
 | `migrate-to-auth.sql` | Base multi-usuario | Agrega `user_id`, default `auth.uid()`, políticas por usuario |
 | `secure-rls.sql` | **Ahora / cada vez que se quiera asegurar** | RLS estricto por usuario, idempotente y transaccional |
+| `add-instalacion.sql` | Al agregar el tipo "Instalación" | Agrega columna `inst` (1 punto), sin tocar datos |
 | `fix-defaults.sql` | **OBSOLETO** | No ejecutar después de la migración de auth |
 
 ### Base ya existente
