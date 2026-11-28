@@ -7,6 +7,10 @@
 --    y reemplazar 'REEMPLAZAR-CON-MI-UUID' abajo en el UPDATE:
 --      UPDATE tasks SET user_id = '2273472c-c535-46a2-9265-ba8884b5a640' WHERE user_id IS NULL;
 -- 2. Ejecutar este script EN UNA SOLA VEZ.
+--
+-- NOTA (base ya existente): si la tabla ya tiene user_id y los datos
+-- migrados, NO hace falta re-ejecutar todo este archivo. Ejecutar
+-- únicamente `secure-rls.sql`, que endurece RLS sin tocar datos.
 -- ============================================================
 
 -- ============================================================
@@ -36,10 +40,30 @@ ALTER TABLE tasks ALTER COLUMN user_id SET DEFAULT auth.uid();
 -- ============================================================
 DROP INDEX IF EXISTS tasks_day_key;
 
--- Primero eliminar o ajustar constraint PK existente:
--- La PK actual es solo (day). Necesitamos cambiarla a (user_id, day).
-ALTER TABLE tasks DROP CONSTRAINT IF EXISTS tasks_pkey;
-ALTER TABLE tasks ADD PRIMARY KEY (user_id, day);
+-- NO se elimina la PK existente: si hubiera duplicados (user_id, day),
+-- el DROP + ADD dejaría la tabla sin clave. En su lugar se garantiza un
+-- índice único, que es lo que necesita el .upsert(onConflict: [...]).
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_index i
+    JOIN pg_class t ON t.oid = i.indrelid
+    JOIN pg_namespace n ON n.oid = t.relnamespace
+    WHERE n.nspname = 'public'
+      AND t.relname = 'tasks'
+      AND i.indisunique
+      AND (
+        SELECT string_agg(a.attname, ',' ORDER BY a.attname)
+        FROM pg_attribute a
+        WHERE a.attrelid = t.oid
+          AND a.attnum = ANY (i.indkey::smallint[])
+      ) = 'day,user_id'
+  ) THEN
+    CREATE UNIQUE INDEX IF NOT EXISTS tasks_user_id_day_key
+      ON public.tasks (user_id, day);
+  END IF;
+END $$;
 
 -- ============================================================
 -- 6) work_day: sin DEFAULT y nullable.
@@ -94,14 +118,38 @@ SELECT day, user_id, work_day, corr, preco, prev, ei, tv FROM tasks ORDER BY day
 
 -- ============================================================
 -- 9) Fix de secuencia + política de UPSERT para .upsert()
---    - setval(): corrige tasks_id_seq si colisiona con IDs existentes
+--    - setval(): SOLO si la tabla tiene columna `id`. En la base
+--      actual NO existe, así que se omite sin romper el script.
 --    - UPSERT policy: permite .upsert().onConflict() en tasks
 -- ============================================================
 
--- Corregir secuencia (ejecutar UNA VEZ):
-SELECT setval('tasks_id_seq', COALESCE((SELECT MAX(id) FROM tasks), 1));
+DO $$
+DECLARE
+  seq_name text;
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'tasks'
+      AND column_name = 'id'
+  ) THEN
+    seq_name := pg_get_serial_sequence('public.tasks', 'id');
+    IF seq_name IS NOT NULL THEN
+      EXECUTE format(
+        'SELECT setval(%L, COALESCE((SELECT MAX(id) FROM public.tasks), 1))',
+        seq_name
+      );
+    ELSE
+      RAISE NOTICE 'tasks.id existe pero no es serial/identity: se omite setval.';
+    END IF;
+  ELSE
+    RAISE NOTICE 'tasks no tiene columna id: se omite setval de la secuencia.';
+  END IF;
+END $$;
 
 -- Política de UPSERT (merge es INSERT+ON CONFLICT UPDATE):
+DROP POLICY IF EXISTS "Users can upsert own tasks" ON tasks;
 CREATE POLICY "Users can upsert own tasks"
   ON tasks
   FOR ALL
