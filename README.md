@@ -1,6 +1,6 @@
 # Tracker — Rendimiento Mensual
 
-App estática de una sola página (`index.html`) con Supabase como backend.
+App estática (`index.html` + `assets/`) con Supabase como backend.
 
 - **Producción (Cloudflare Pages):** https://tracker-b4c.pages.dev
 - **Proyecto Pages:** `tracker` (subdominio `tracker-b4c.pages.dev`)
@@ -9,11 +9,17 @@ App estática de una sola página (`index.html`) con Supabase como backend.
 
 ## Deploy
 
+El sitio necesita `index.html` y `assets/` (logo). Para no publicar los `.sql`:
+
 ```bash
-npx wrangler pages deploy . --project-name tracker --branch main
+rm -rf /tmp/tracker-deploy
+mkdir -p /tmp/tracker-deploy/assets
+cp index.html /tmp/tracker-deploy/
+cp assets/* /tmp/tracker-deploy/assets/
+npx wrangler pages deploy /tmp/tracker-deploy --project-name tracker --branch main
 ```
 
-Solo hace falta si cambia `index.html`. Los `.sql` no se despliegan.
+Solo hace falta si cambia el frontend.
 
 ## SQL / migraciones (en orden)
 
