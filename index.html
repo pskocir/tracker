@@ -686,6 +686,199 @@
       justify-content: center;
     }
 
+    /* ============================================================
+       BOTÓN Y MODAL — TOTAL DEL MES
+       ============================================================ */
+    .month-total-card {
+      background: var(--bg-card);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 1rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: .55rem;
+    }
+
+    .month-total-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .5rem;
+      padding: .9rem 1rem;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: var(--accent);
+      color: #fff;
+      font-family: inherit;
+      font-size: .95rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+      cursor: pointer;
+      transition: filter var(--transition), box-shadow var(--transition), transform var(--transition);
+    }
+    .month-total-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+      box-shadow: var(--shadow-md);
+    }
+    .month-total-btn:active:not(:disabled) { transform: scale(.98); }
+    .month-total-btn:disabled {
+      background: var(--bg-input);
+      color: var(--text-sec);
+      cursor: not-allowed;
+      opacity: .75;
+    }
+
+    .month-total-hint {
+      font-size: .76rem;
+      color: var(--text-sec);
+      text-align: center;
+    }
+    .month-total-hint.ready {
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .month-total-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 9500;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: rgba(0,0,0,.6);
+    }
+    .month-total-modal.show { display: flex; }
+
+    .month-total-dialog {
+      width: 100%;
+      max-width: 440px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 1.5rem 1.25rem;
+      border-radius: var(--radius-lg);
+      background: var(--bg-card);
+      box-shadow: var(--shadow-lg);
+      animation: fadeSlideIn .25s ease both;
+    }
+
+    .month-total-dialog__header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .month-total-dialog__title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .month-total-dialog__sub {
+      margin-top: .2rem;
+      font-size: .78rem;
+      color: var(--text-sec);
+    }
+    .month-total-close {
+      flex: 0 0 auto;
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: 50%;
+      background: var(--bg-input);
+      color: var(--text-sec);
+      font-size: 1.2rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: background var(--transition), color var(--transition);
+    }
+    .month-total-close:hover {
+      background: var(--red-bg);
+      color: var(--red);
+    }
+
+    .month-total-list {
+      display: flex;
+      flex-direction: column;
+      gap: .5rem;
+    }
+    .month-total-row {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: .65rem;
+      padding: .6rem .7rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+    }
+    .month-total-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .month-total-row__label {
+      display: block;
+      font-size: .85rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .month-total-row__detail {
+      display: block;
+      margin-top: .1rem;
+      font-size: .74rem;
+      color: var(--text-sec);
+    }
+    .month-total-row__pts {
+      font-size: .9rem;
+      font-weight: 700;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .month-total-grand {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-top: 1rem;
+      padding-top: .9rem;
+      border-top: 2px solid var(--border);
+      font-size: .85rem;
+      font-weight: 600;
+      color: var(--text-sec);
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+    .month-total-grand__value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -.02em;
+      text-transform: none;
+    }
+    .month-total-meta {
+      margin-top: .4rem;
+      font-size: .76rem;
+      color: var(--text-sec);
+      text-align: right;
+    }
+    .month-total-ok {
+      width: 100%;
+      margin-top: 1rem;
+      padding: .8rem;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: var(--accent);
+      color: #fff;
+      font-family: inherit;
+      font-size: .95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: filter var(--transition);
+    }
+    .month-total-ok:hover { filter: brightness(1.08); }
+
   </style>
 </head>
 
@@ -735,6 +928,15 @@
         <p class="metric-label" style="margin-bottom:.6rem;" id="detailLabel">Detalle</p>
         <div class="detail-table" id="detailTable"></div>
       </div>
+
+      <!-- Cierre mensual: detalle total por tipo -->
+      <div class="month-total-card">
+        <button class="month-total-btn" id="monthTotalBtn" type="button" disabled>
+          <span id="monthTotalBtnIcon">🔒</span>
+          <span>TOTAL DEL MES</span>
+        </button>
+        <p class="month-total-hint" id="monthTotalHint">Se habilita al completar los días laborales del mes.</p>
+      </div>
     </section>
 
     <!-- ============================================
@@ -782,6 +984,28 @@
     </section>
 
   </div><!-- /.app -->
+
+  <!-- ============================================
+       TOTAL DEL MES (modal)
+       ============================================ -->
+  <div class="month-total-modal" id="monthTotalModal" role="dialog" aria-modal="true" aria-labelledby="monthTotalTitle">
+    <div class="month-total-dialog">
+      <div class="month-total-dialog__header">
+        <div>
+          <h2 class="month-total-dialog__title" id="monthTotalTitle">Total del mes</h2>
+          <p class="month-total-dialog__sub" id="monthTotalSub"></p>
+        </div>
+        <button class="month-total-close" id="monthTotalClose" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <div class="month-total-list" id="monthTotalList"></div>
+      <div class="month-total-grand">
+        <span>Total general</span>
+        <span class="month-total-grand__value" id="monthTotalGrand">0,00</span>
+      </div>
+      <p class="month-total-meta" id="monthTotalMeta"></p>
+      <button class="month-total-ok" id="monthTotalOk" type="button">Cerrar</button>
+    </div>
+  </div>
 
   <!-- Notificaciones toast -->
   <div id="toastContainer"></div>
@@ -875,6 +1099,7 @@
        ========================================================= */
 
     function showAuth() {
+      closeMonthTotal();
       const overlay = get('authOverlay');
       if (overlay) overlay.style.display = 'flex';
       const appEl = get('app');   if (appEl) appEl.style.display = 'none';
@@ -1269,6 +1494,12 @@ async function handleAuth(e) {
       // ¿Se completaron TODOS los días laborales?
       allWorkDaysLoaded = (loadedDayCount >= workDayCountTotal);
 
+      // ¿El mes visible ya terminó? (para habilitar el total aunque falte algún día)
+      const today = new Date();
+      const todayKey = buildKey(today.getFullYear(), today.getMonth(), today.getDate());
+      const lastDayKey = buildKey(currentYear, currentMonth, realDays[realDays.length - 1][0]);
+      const isPastMonth = todayKey > lastDayKey;
+
       // Promedio = total acumulado / días laborables con valores cargados (> 0)
       const avg = loadedDayCount > 0 ? totalPts / loadedDayCount : 0;
 
@@ -1282,6 +1513,7 @@ async function handleAuth(e) {
         workDays: workDayCountTotal,           // total del mes
         loadedDays: loadedDayCount,            // días cargados
         allWorkDaysLoaded: allWorkDaysLoaded,  // ¿cierre de mes?
+        isPastMonth: isPastMonth,              // ¿el mes visible ya terminó?
         realDays: realDays.length,
         advantage: advantage,                  // + está sobre la meta, 0 igual, - debajo
         referenceTotal: refTotal
@@ -1488,6 +1720,9 @@ async function handleAuth(e) {
     function renderSummary() {
       const s = monthSummary();
 
+      // Botón de cierre mensual (se habilita al completar los días laborales)
+      updateMonthTotalButton(s);
+
       // Actualizar labels del mes
       const monthLabel = document.getElementById('monthLabel');
       if (monthLabel) monthLabel.textContent = `${MONTH_NAMES[currentMonth]} ${currentYear}`;
@@ -1595,6 +1830,98 @@ async function handleAuth(e) {
     }
 
     /* =========================================================
+       TOTAL DEL MES — botón + modal
+       ========================================================= */
+
+    function updateMonthTotalButton(s) {
+      const btn = document.getElementById('monthTotalBtn');
+      const hint = document.getElementById('monthTotalHint');
+      const icon = document.getElementById('monthTotalBtnIcon');
+      if (!btn) return;
+
+      const ready = !!(s && s.workDays > 0 && (s.allWorkDaysLoaded || s.isPastMonth));
+      btn.disabled = !ready;
+      if (icon) icon.textContent = ready ? '📊' : '🔒';
+      if (hint) {
+        hint.textContent = ready
+          ? 'Listo — tocá para ver el detalle completo.'
+          : `Se habilita al completar los días laborales (${s ? s.loadedDays : 0} de ${s ? s.workDays : 0}).`;
+        hint.classList.toggle('ready', ready);
+      }
+      if (!ready) closeMonthTotal();
+    }
+
+    /** Suma los contadores de cada tipo en todo el mes visible */
+    function monthTotals() {
+      const totals = {};
+      for (const type of Object.keys(TASK_VALUES)) totals[type] = 0;
+
+      const days = getMonthDays(currentYear, currentMonth).filter(d => d !== null);
+      for (const [dayNum] of days) {
+        const key = buildKey(currentYear, currentMonth, dayNum);
+        const entry = data[key];
+        if (!entry || !entry.counts) continue;
+        for (const type of Object.keys(TASK_VALUES)) {
+          totals[type] += Number(entry.counts[type]) || 0;
+        }
+      }
+      return totals;
+    }
+
+    function openMonthTotal() {
+      const s = monthSummary();
+      if (s.workDays === 0 || !(s.allWorkDaysLoaded || s.isPastMonth)) return;
+
+      const totals = monthTotals();
+      const list = document.getElementById('monthTotalList');
+      if (!list) return;
+
+      const title = document.getElementById('monthTotalTitle');
+      const sub = document.getElementById('monthTotalSub');
+      const grandEl = document.getElementById('monthTotalGrand');
+      const metaEl = document.getElementById('monthTotalMeta');
+
+      if (title) title.textContent = `Total del mes — ${MONTH_NAMES[currentMonth]} ${currentYear}`;
+      if (sub) sub.textContent = `${s.loadedDays} de ${s.workDays} días laborales cargados`;
+
+      list.innerHTML = '';
+      let grand = 0;
+      for (const type of Object.keys(TASK_VALUES)) {
+        const count = totals[type];
+        const pts = count * TASK_VALUES[type];
+        grand += pts;
+
+        const row = document.createElement('div');
+        row.className = 'month-total-row';
+        row.innerHTML = `
+          <span class="month-total-dot" style="background:${TASK_COLORS[type]}"></span>
+          <span>
+            <span class="month-total-row__label">${TASK_LABELS[type]}</span>
+            <span class="month-total-row__detail">${count} × ${fmt(TASK_VALUES[type])}</span>
+          </span>
+          <span class="month-total-row__pts" style="color:${TASK_COLORS[type]}">${fmt(pts)} pts</span>
+        `;
+        list.appendChild(row);
+      }
+
+      if (grandEl) grandEl.textContent = fmt(grand);
+      if (metaEl) {
+        const target = REFERENCE_POINTS * s.workDays;
+        const diff = grand - target;
+        const sign = diff >= 0 ? '+' : '−';
+        metaEl.textContent = `Promedio: ${fmt(s.avg)} · Meta del mes: ${fmt(target)} · Diferencia: ${sign}${fmt(Math.abs(diff))}`;
+      }
+
+      const modal = document.getElementById('monthTotalModal');
+      if (modal) modal.classList.add('show');
+    }
+
+    function closeMonthTotal() {
+      const modal = document.getElementById('monthTotalModal');
+      if (modal) modal.classList.remove('show');
+    }
+
+    /* =========================================================
        TOGGLE DÍA LABORAL
        ========================================================= */
 
@@ -1698,6 +2025,27 @@ async function handleAuth(e) {
           toggleWorkDay(selectedDay);
         });
       }
+
+      // Total del mes: abrir / cerrar modal
+      const monthTotalBtn = document.getElementById('monthTotalBtn');
+      if (monthTotalBtn) monthTotalBtn.addEventListener('click', openMonthTotal);
+
+      const monthTotalClose = document.getElementById('monthTotalClose');
+      if (monthTotalClose) monthTotalClose.addEventListener('click', closeMonthTotal);
+
+      const monthTotalOk = document.getElementById('monthTotalOk');
+      if (monthTotalOk) monthTotalOk.addEventListener('click', closeMonthTotal);
+
+      const monthTotalModal = document.getElementById('monthTotalModal');
+      if (monthTotalModal) {
+        monthTotalModal.addEventListener('click', (e) => {
+          if (e.target === monthTotalModal) closeMonthTotal();
+        });
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeMonthTotal();
+      });
     }
 
     /* =========================================================
@@ -1813,6 +2161,7 @@ async function handleAuth(e) {
           prevBtn.addEventListener('click', async () => {
             currentMonth--;
             if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+            closeMonthTotal();
             await loadData();
             selectedDay = null;
             renderAll();
@@ -1822,6 +2171,7 @@ async function handleAuth(e) {
           nextBtn.addEventListener('click', async () => {
             currentMonth++;
             if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+            closeMonthTotal();
             await loadData();
             selectedDay = null;
             renderAll();
