@@ -1146,6 +1146,15 @@
     .calendar-cell.selected.nonwork-day { color: #17130A; }
     .calendar-cell.has-score:not(.selected) { color: var(--text); }
     .calendar-cell.empty { background: transparent; border-color: transparent; }
+    .calendar-cell.licencia:not(.selected) { color: var(--amber); }
+    .calendar-cell.licencia .dot {
+      background: var(--amber);
+      box-shadow: 0 0 8px rgba(247,185,85,.75);
+    }
+    .calendar-cell.selected.licencia .dot {
+      background: #17130A;
+      box-shadow: none;
+    }
 
     /* Carga */
     .load-card {
@@ -1209,6 +1218,35 @@
       background: rgba(61,220,151,.10);
       color: var(--green);
     }
+    .work-toggle + .work-toggle { margin-top: .5rem; }
+    .work-toggle--licencia.active {
+      border-color: rgba(247,185,85,.45);
+      background: rgba(247,185,85,.12);
+      color: var(--amber);
+    }
+    .work-toggle:disabled {
+      cursor: not-allowed;
+      opacity: .6;
+    }
+    .work-toggle:disabled:hover {
+      border-color: var(--border);
+      color: var(--text-sec);
+    }
+
+    /* Licencia médica */
+    .licencia-note {
+      margin-bottom: .7rem;
+      padding: .55rem .7rem;
+      border-radius: 10px;
+      background: rgba(247,185,85,.10);
+      border: 1px solid rgba(247,185,85,.28);
+      color: var(--amber);
+      font-size: .78rem;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+    .licencia-note strong { color: #fff; }
+    .load-card--licencia .load-grid { opacity: .55; }
 
     /* Auth */
     #authOverlay {
@@ -1417,9 +1455,18 @@
         <span class="work-toggle__text" id="toggleText">Día laboral</span>
       </button>
 
+      <button class="work-toggle work-toggle--licencia" id="toggleLicencia" style="display:none;">
+        <span class="work-toggle__icon" id="licenciaIcon">⬜</span>
+        <span class="work-toggle__text" id="licenciaText">Licencia médica</span>
+      </button>
+
       <!-- Botones de carga -->
       <section class="load-card" id="loadCard" style="display:none;">
         <p class="metric-label" style="margin-bottom:.7rem;" id="loadLabel">Carga — 1/11/2024</p>
+
+        <div class="licencia-note" id="licenciaNote" style="display:none;">
+          🩺 Licencia médica: este día cuenta <strong>0</strong> para el promedio final.
+        </div>
 
         <div class="load-grid" id="loadGrid">
           <!-- Se genera dinámicamente con JS -->
@@ -1725,6 +1772,7 @@ async function handleAuth(e) {
        ========================================================= */
 
     function isWorkDay(dateStr, entry) {
+      if (entry && entry.licencia === true) return true;
       if (entry && typeof entry.workDay === 'boolean') return entry.workDay;
       const [y, m, d] = dateStr.split('-').map(Number);
       const jsDow = new Date(y, m - 1, d).getDay();   // JS: Do=0,Sa=1…Vi=5
@@ -1845,6 +1893,7 @@ async function handleAuth(e) {
         const key = row.day;  // YYYY-MM-DD
         data[key] = {
           workDay: typeof row.work_day === 'boolean' ? row.work_day : null,
+          licencia: row.licencia === true,
           counts: {
             CORR:  Number(row.corr)  || 0,
             PRECO: Number(row.preco) || 0,
@@ -1867,6 +1916,7 @@ async function handleAuth(e) {
         user_id: currentUser.id,
         day: selectedDay,
         work_day: typeof entry.workDay === 'boolean' ? entry.workDay : null,
+        licencia: entry.licencia === true,
         corr: Number(entry.counts.CORR)  || 0,
         preco: Number(entry.counts.PRECO) || 0,
         prev: Number(entry.counts.PREV)  || 0,
@@ -1902,7 +1952,7 @@ async function handleAuth(e) {
 
     /** Calcula los puntos de un día (dada la estructura data entry) */
     function dayPoints(entry) {
-      if (!entry || !entry.counts) return 0;
+      if (!entry || entry.licencia === true || !entry.counts) return 0;
       let total = 0;
       for (const type of Object.keys(TASK_VALUES)) {
         total += (entry.counts[type] || 0) * TASK_VALUES[type];
@@ -1917,14 +1967,14 @@ async function handleAuth(e) {
       const realDays = days.filter(d => d !== null);
 
       let totalPts = 0;
-      let workDayCountTotal = 0;       // todos los días laborales del mes (por defecto)
-      let loadedDayCount = 0;          // días laborales que YA TIENEN valores cargados > 0
+      let workDayCountTotal = 0;       // todos los días laborales del mes (incluye licencias)
+      let loadedDayCount = 0;          // días que cuentan para el promedio (carga > 0 o licencia)
       let allWorkDaysLoaded = false;   // ¿Ya se completaron todos los días laborales?
 
       for (const [dayNum] of realDays) {
         const key = `${currentYear}-${String(currentMonth + 1).padStart(2,'0')}-${String(dayNum).padStart(2,'0')}`;
         const entry = data[key];
-        // Día es laboral? (usar función centralizada)
+        // Día es laboral? (usar función centralizada; licencia implica laboral)
         const wd = isWorkDay(key, entry);
         if (wd) workDayCountTotal++;
 
@@ -1932,12 +1982,13 @@ async function handleAuth(e) {
         totalPts += pts;
       }
 
-      // Contar días laborales que YA tienen valores cargados > 0
+      // Contar días que cuentan para el promedio.
+      // La licencia médica cuenta como día cargado con 0 puntos (perjudica el promedio).
       for (const [dayNum] of realDays) {
         const key = `${currentYear}-${String(currentMonth + 1).padStart(2,'0')}-${String(dayNum).padStart(2,'0')}`;
         const entry = data[key];
 
-        if (isWorkDay(key, entry) && dayPoints(entry) > 0) {
+        if (isWorkDay(key, entry) && ((entry && entry.licencia === true) || dayPoints(entry) > 0)) {
           loadedDayCount++;
         }
       }
@@ -2019,6 +2070,7 @@ async function handleAuth(e) {
         // ¿Tiene carga?
         const hasScore = dayPoints(entry) > 0;
         if (wd && hasScore) cell.classList.add('has-score');
+        if (entry && entry.licencia === true) cell.classList.add('licencia');
         if (!wd) cell.classList.add('nonwork-day');
 
         // Selección activa
@@ -2061,18 +2113,28 @@ async function handleAuth(e) {
         if (loadCard) loadCard.style.display = 'none';
         const toggle = document.getElementById('toggleWorkDay');
         if (toggle) toggle.style.display = 'none';
+        const toggleLic = document.getElementById('toggleLicencia');
+        if (toggleLic) toggleLic.style.display = 'none';
         return;
       }
 
       // Inicializar entrada si no existe (primer toque en un día nuevo)
       if (!data[selectedDay]) {
-        data[selectedDay] = { workDay: null, counts: { CORR: 0, PRECO: 0, PREV: 0, EI: 0, TV: 0, INST: 0 } };
+        data[selectedDay] = { workDay: null, licencia: false, counts: { CORR: 0, PRECO: 0, PREV: 0, EI: 0, TV: 0, INST: 0 } };
       }
 
       const loadCard = document.getElementById('loadCard');
       if (loadCard) loadCard.style.display = 'block';
       const toggleWorkDay = document.getElementById('toggleWorkDay');
-      if (toggleWorkDay) toggleWorkDay.style.display = 'block';
+      if (toggleWorkDay) toggleWorkDay.style.display = 'flex';
+      const toggleLicencia = document.getElementById('toggleLicencia');
+      if (toggleLicencia) toggleLicencia.style.display = 'flex';
+
+      const dayEntry = data[selectedDay];
+      const isLicencia = !!(dayEntry && dayEntry.licencia === true);
+      if (loadCard) loadCard.classList.toggle('load-card--licencia', isLicencia);
+      const licenciaNote = document.getElementById('licenciaNote');
+      if (licenciaNote) licenciaNote.style.display = isLicencia ? 'block' : 'none';
 
       // Label de la fecha del día seleccionado (formato DD-MM-YYYY)
       const displayDate = keyToDisplay(selectedDay);
@@ -2121,6 +2183,16 @@ async function handleAuth(e) {
       
       const entry = data[selectedDay];
       if (!entry || !entry.counts) { detailCard.style.display = 'none'; return; }
+
+      // Licencia médica: no computa puntos
+      if (entry.licencia === true) {
+        const detailLabel = document.getElementById('detailLabel');
+        if (detailLabel) detailLabel.textContent = `Detalle — ${keyToDisplay(selectedDay)}`;
+        const licTable = document.getElementById('detailTable');
+        if (licTable) licTable.innerHTML = '<span style="font-size:.82rem;color:var(--amber);">🩺 Licencia médica — este día cuenta 0 para el promedio.</span>';
+        detailCard.style.display = 'block';
+        return;
+      }
 
       // Asegurar que counts tenga todos los tipos (sin pisar valores existentes)
       for (const type of Object.keys(TASK_VALUES)) {
@@ -2311,7 +2383,7 @@ async function handleAuth(e) {
       for (const [dayNum] of days) {
         const key = buildKey(currentYear, currentMonth, dayNum);
         const entry = data[key];
-        if (!entry || !entry.counts) continue;
+        if (!entry || !entry.counts || entry.licencia === true) continue;
         for (const type of Object.keys(TASK_VALUES)) {
           totals[type] += Number(entry.counts[type]) || 0;
         }
@@ -2383,6 +2455,7 @@ async function handleAuth(e) {
       const isoDow = dow === 0 ? 7 : dow;
 
       const entry = data[selectedDay];
+      const isLicencia = !!(entry && entry.licencia === true);
       const isWorkVal = isWorkDay(selectedDay, entry);
 
       const isWeekend = isoDow >= 6;
@@ -2391,7 +2464,17 @@ async function handleAuth(e) {
       const toggleText = document.getElementById('toggleText');
       const toggleWorkDay = document.getElementById('toggleWorkDay');
 
-      if (isWeekend && !isWorkVal) {
+      // Con licencia médica, el día cuenta como laboral y no se puede desmarcar
+      if (toggleWorkDay) {
+        toggleWorkDay.disabled = isLicencia;
+        toggleWorkDay.classList.toggle('is-disabled', isLicencia);
+      }
+
+      if (isLicencia) {
+        if (toggleIcon) toggleIcon.textContent = '✅';
+        if (toggleText) toggleText.textContent = 'Día laboral (licencia)';
+        if (toggleWorkDay) toggleWorkDay.classList.add('active');
+      } else if (isWeekend && !isWorkVal) {
         // Sábados/domingos por defecto no laborales — toggle habilitado para marcarlos
         if (toggleIcon) toggleIcon.textContent = '⬜';
         if (toggleText) toggleText.textContent = 'Marcar como laboral';
@@ -2413,12 +2496,23 @@ async function handleAuth(e) {
         }
       }
 
+      // Checklist de licencia médica
+      const licenciaIcon = document.getElementById('licenciaIcon');
+      const licenciaText = document.getElementById('licenciaText');
+      const toggleLicencia = document.getElementById('toggleLicencia');
+      if (licenciaIcon) licenciaIcon.textContent = isLicencia ? '✅' : '⬜';
+      if (licenciaText) licenciaText.textContent = isLicencia ? 'Licencia médica' : 'Marcar licencia médica';
+      if (toggleLicencia) toggleLicencia.classList.toggle('active', isLicencia);
+
       // Si es feriado de facto: no mostrar opción de desmarcar (se muestra igual, el usuario decide)
     }
 
     function toggleWorkDay(dateStr = null, preventRenderAll = false) {
       const key = dateStr || selectedDay;
       if (!key) return;
+
+      // La licencia médica manda: no se puede cambiar el estado laboral mientras esté activa
+      if (data[key] && data[key].licencia === true) return;
 
       // Calcular el día de la semana (ISO: Lu=1..Do=5,Sa=6,Do=7) antes de crear entrada
       const rawDow = new Date(key.split('-')[0], key.split('-')[1] - 1, key.split('-')[2]).getDay();
@@ -2429,10 +2523,10 @@ async function handleAuth(e) {
       if (!data[key]) {
         if (isDefaultWork) {
           // Lu-Vi: por defecto laborales → workDay = true
-          data[key] = { workDay: true, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
+          data[key] = { workDay: true, licencia: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
         } else {
           // Sa/Do: por defecto no laborales → workDay = false
-          data[key] = { workDay: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
+          data[key] = { workDay: false, licencia: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
         }
         saveData();
         renderAll();
@@ -2448,6 +2542,23 @@ async function handleAuth(e) {
         data[key].workDay = true;
       }
 
+      saveData();
+      renderAll();
+    }
+
+    /* =========================================================
+       LICENCIA MÉDICA
+       ========================================================= */
+
+    function toggleLicencia(dateStr = null) {
+      const key = dateStr || selectedDay;
+      if (!key) return;
+
+      if (!data[key]) {
+        data[key] = { workDay: null, licencia: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
+      }
+
+      data[key].licencia = !data[key].licencia;
       saveData();
       renderAll();
     }
@@ -2474,6 +2585,13 @@ async function handleAuth(e) {
       if (toggleBtn) {
         toggleBtn.addEventListener('click', () => {
           toggleWorkDay(selectedDay);
+        });
+      }
+
+      const licenciaBtn = document.getElementById('toggleLicencia');
+      if (licenciaBtn) {
+        licenciaBtn.addEventListener('click', () => {
+          toggleLicencia(selectedDay);
         });
       }
 
@@ -2508,7 +2626,7 @@ async function handleAuth(e) {
 
       // Crear entrada si no existe
       if (!data[selectedDay]) {
-        data[selectedDay] = { workDay: null, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
+        data[selectedDay] = { workDay: null, licencia: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
       }
 
       const entry = data[selectedDay];
