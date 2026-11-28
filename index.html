@@ -1702,7 +1702,7 @@ async function handleAuth(e) {
 
           // 2) Crear cuenta con Supabase Auth
           result = await supabase.auth.signUp({ email, password }, {
-            redirectTo: 'https://tracker-b4c.pages.dev/callback'
+            redirectTo: 'https://promiedo.pages.dev/callback'
           });
           get('authEmail').value    = '';
           get('authPassword').value = '';

@@ -2,8 +2,8 @@
 
 App estática (`index.html` + `assets/`) con Supabase como backend.
 
-- **Producción (Cloudflare Pages):** https://tracker-b4c.pages.dev
-- **Proyecto Pages:** `tracker` (subdominio `tracker-b4c.pages.dev`)
+- **Producción (Cloudflare Pages):** https://promiedo.pages.dev
+- **Proyecto Pages:** `promiedo` (subdominio `promiedo.pages.dev`)
 - **Proyecto Supabase:** `eohagescjwjtudanasvp`
 - **Tabla:** `public.tasks`
 
@@ -12,11 +12,11 @@ App estática (`index.html` + `assets/`) con Supabase como backend.
 El sitio necesita `index.html` y `assets/` (logo). Para no publicar los `.sql`:
 
 ```bash
-rm -rf /tmp/tracker-deploy
-mkdir -p /tmp/tracker-deploy/assets
-cp index.html /tmp/tracker-deploy/
-cp assets/* /tmp/tracker-deploy/assets/
-npx wrangler pages deploy /tmp/tracker-deploy --project-name tracker --branch main
+rm -rf /tmp/promiedo-deploy
+mkdir -p /tmp/promiedo-deploy/assets
+cp index.html /tmp/promiedo-deploy/
+cp assets/* /tmp/promiedo-deploy/assets/
+npx wrangler pages deploy /tmp/promiedo-deploy --project-name promiedo --branch main
 ```
 
 Solo hace falta si cambia el frontend.
