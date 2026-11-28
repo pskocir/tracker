@@ -1969,6 +1969,7 @@ async function handleAuth(e) {
       let totalPts = 0;
       let workDayCountTotal = 0;       // todos los días laborales del mes (incluye licencias)
       let loadedDayCount = 0;          // días que cuentan para el promedio (carga > 0 o licencia)
+      let licencias = 0;               // días con licencia médica
       let allWorkDaysLoaded = false;   // ¿Ya se completaron todos los días laborales?
 
       for (const [dayNum] of realDays) {
@@ -1977,6 +1978,7 @@ async function handleAuth(e) {
         // Día es laboral? (usar función centralizada; licencia implica laboral)
         const wd = isWorkDay(key, entry);
         if (wd) workDayCountTotal++;
+        if (entry && entry.licencia === true) licencias++;
 
         const pts = dayPoints(entry);
         totalPts += pts;
@@ -2016,6 +2018,7 @@ async function handleAuth(e) {
         loadedDays: loadedDayCount,            // días cargados
         allWorkDaysLoaded: allWorkDaysLoaded,  // ¿cierre de mes?
         isPastMonth: isPastMonth,              // ¿el mes visible ya terminó?
+        licencias: licencias,                  // días con licencia médica
         realDays: realDays.length,
         advantage: advantage,                  // + está sobre la meta, 0 igual, - debajo
         referenceTotal: refTotal
@@ -2405,7 +2408,12 @@ async function handleAuth(e) {
       const metaEl = document.getElementById('monthTotalMeta');
 
       if (title) title.textContent = `Total del mes — ${MONTH_NAMES[currentMonth]} ${currentYear}`;
-      if (sub) sub.textContent = `${s.loadedDays} de ${s.workDays} días laborales cargados`;
+      if (sub) {
+        const licTxt = s.licencias > 0
+          ? ` · ${s.licencias} licencia${s.licencias > 1 ? 's' : ''}`
+          : '';
+        sub.textContent = `${s.loadedDays} de ${s.workDays} días laborales cargados${licTxt}`;
+      }
 
       list.innerHTML = '';
       let grand = 0;
