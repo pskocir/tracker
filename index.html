@@ -1701,8 +1701,12 @@ async function handleAuth(e) {
           }
 
           // 2) Crear cuenta con Supabase Auth
-          result = await supabase.auth.signUp({ email, password }, {
-            redirectTo: 'https://promiedo.pages.dev/callback'
+          result = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+              emailRedirectTo: 'https://promiedo.pages.dev/'
+            }
           });
           get('authEmail').value    = '';
           get('authPassword').value = '';
@@ -2719,16 +2723,7 @@ async function handleAuth(e) {
           }
         });
 
-        // 3) Si no hay sesión → mostrar login y detener init
-        if (sessionError || !session) {
-          showAuth();
-          return;
-        }
-
-        currentUser = session.user;
-        hideAuth();
-
-        // Delegación de clicks — UNA SOLA VEZ por elemento persistente
+        // 3) Registrar controles SIEMPRE: también se necesitan después de un login fresco
         delegateClicks();
 
         // Navegación de meses (recargando datos de Supabase)
@@ -2754,6 +2749,15 @@ async function handleAuth(e) {
             renderAll();
           });
         }
+
+        // 4) Si no hay sesión → mostrar login y detener init
+        if (sessionError || !session) {
+          showAuth();
+          return;
+        }
+
+        currentUser = session.user;
+        hideAuth();
 
         // Cargar datos del mes actual y renderizar
         await loadData();
