@@ -32,6 +32,7 @@ Solo hace falta si cambia el frontend.
 | `secure-rls.sql` | **Ahora / cada vez que se quiera asegurar** | RLS estricto por usuario, idempotente y transaccional |
 | `add-instalacion.sql` | Al agregar el tipo "Instalación" | Agrega columna `inst` (1 punto), sin tocar datos |
 | `add-licencia.sql` | Al agregar "Licencia médica" | Agrega columna `licencia` (boolean), sin tocar datos |
+| `add-medio-dia.sql` | Al agregar "Descuento medio día" | Agrega columna `medio_dia` (boolean), sin tocar datos |
 | `fix-defaults.sql` | **OBSOLETO** | No ejecutar después de la migración de auth |
 
 ### Base ya existente

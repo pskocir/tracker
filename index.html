@@ -1224,6 +1224,11 @@
       background: rgba(247,185,85,.12);
       color: var(--amber);
     }
+    .work-toggle--medio.active {
+      border-color: rgba(247,147,29,.45);
+      background: rgba(247,147,29,.12);
+      color: var(--accent);
+    }
     .work-toggle:disabled {
       cursor: not-allowed;
       opacity: .6;
@@ -1247,6 +1252,20 @@
     }
     .licencia-note strong { color: #fff; }
     .load-card--licencia .load-grid { opacity: .55; }
+
+    /* Descuento medio día */
+    .medio-dia-note {
+      margin-bottom: .7rem;
+      padding: .55rem .7rem;
+      border-radius: 10px;
+      background: rgba(247,147,29,.10);
+      border: 1px solid rgba(247,147,29,.28);
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+    .medio-dia-note strong { color: #fff; }
 
     /* Auth */
     #authOverlay {
@@ -1455,6 +1474,11 @@
         <span class="work-toggle__text" id="toggleText">Día laboral</span>
       </button>
 
+      <button class="work-toggle work-toggle--medio" id="toggleMedioDia" style="display:none;">
+        <span class="work-toggle__icon" id="medioDiaIcon">⬜</span>
+        <span class="work-toggle__text" id="medioDiaText">Descuento medio día</span>
+      </button>
+
       <button class="work-toggle work-toggle--licencia" id="toggleLicencia" style="display:none;">
         <span class="work-toggle__icon" id="licenciaIcon">⬜</span>
         <span class="work-toggle__text" id="licenciaText">Licencia médica</span>
@@ -1466,6 +1490,10 @@
 
         <div class="licencia-note" id="licenciaNote" style="display:none;">
           🩺 Licencia médica: este día cuenta <strong>0</strong> para el promedio final.
+        </div>
+
+        <div class="medio-dia-note" id="medioDiaNote" style="display:none;">
+          ⏱️ Descuento medio día: se suman <strong>3,5</strong> puntos al total de este día.
         </div>
 
         <div class="load-grid" id="loadGrid">
@@ -1575,6 +1603,9 @@
 
     // Referencia de meta
     const REFERENCE_POINTS = 7;
+
+    // Puntos que se suman a un día con "Descuento medio día"
+    const MEDIO_DIA_BONUS = 3.5;
 
     // Clave para datos temporales (ya no se usa persistencia)
     const _TMP_KEY = 'rendimiento_mensual_tmp';
@@ -1842,9 +1873,67 @@ async function handleAuth(e) {
 
     let currentYear, currentMonth; // mes visible en el calendario
     let selectedDay = null;         // día seleccionado para carga (null = ninguno)
+    let medioDiaSupported = null;   // ¿Existe la columna medio_dia en Supabase?
 
-    /** E structura de datos: { 'YYYY-MM-DD': workDayBool | undefined, counts: { CORR: n, ... } } */
+    /** Estructura de datos: { 'YYYY-MM-DD': { workDay, licencia, medioDia, counts } } */
     let data = {};
+
+    /* =========================================================
+       DESCUENTO MEDIO DÍA — persistencia local de respaldo
+       ========================================================= */
+
+    function medioDiaLocalKey() {
+      return 'rendimiento_medio_dia' + (currentUser ? '_' + currentUser.id : '');
+    }
+
+    function leerMedioDiaLocal() {
+      try {
+        const obj = JSON.parse(localStorage.getItem(medioDiaLocalKey()) || '{}');
+        return obj && typeof obj === 'object' ? obj : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function guardarMedioDiaLocal(map) {
+      try { localStorage.setItem(medioDiaLocalKey(), JSON.stringify(map)); } catch (e) {}
+    }
+
+    function marcarMedioDiaLocal(key, valor) {
+      const map = leerMedioDiaLocal();
+      if (valor) map[key] = true; else delete map[key];
+      guardarMedioDiaLocal(map);
+    }
+
+    /** Detecta si la columna medio_dia existe. Si no, usa localStorage para no romper el guardado. */
+    async function detectarSoporteMedioDia() {
+      if (medioDiaSupported !== null) return medioDiaSupported;
+      try {
+        const { error } = await supabase.from('tasks').select('medio_dia').limit(1);
+        medioDiaSupported = !error;
+      } catch (e) {
+        medioDiaSupported = false;
+      }
+      if (medioDiaSupported) await migrarMedioDiaLocal();
+      return medioDiaSupported;
+    }
+
+    /** Pasa los días marcados en localStorage a Supabase cuando la columna ya existe. */
+    async function migrarMedioDiaLocal() {
+      if (!session || !currentUser) return;
+      const map = leerMedioDiaLocal();
+      const keys = Object.keys(map).filter(k => map[k]);
+      if (!keys.length) return;
+      const rows = keys.map(key => ({ user_id: currentUser.id, day: key, medio_dia: true }));
+      const { error } = await supabase
+        .from('tasks')
+        .upsert(rows, { onConflict: ['user_id', 'day'] });
+      if (error) {
+        console.warn('No se pudo migrar el descuento medio día local:', error);
+        return;
+      }
+      guardarMedioDiaLocal({});
+    }
 
     /* =========================================================
        PERSISTENCIA — Supabase (directo, sin fallback)
@@ -1874,6 +1963,9 @@ async function handleAuth(e) {
     async function loadData() {
       if (!session) return;
 
+      await detectarSoporteMedioDia();
+      const medioDiaLocal = medioDiaSupported ? {} : leerMedioDiaLocal();
+
       const monthStart = `${String(currentYear).padStart(4,'0')}-${String(currentMonth + 1).padStart(2,'0')}-01`;
       const nextMonthStart = currentMonth === 11
         ? `${currentYear + 1}-01-01`
@@ -1898,6 +1990,7 @@ async function handleAuth(e) {
         data[key] = {
           workDay: typeof row.work_day === 'boolean' ? row.work_day : null,
           licencia: row.licencia === true,
+          medioDia: medioDiaSupported ? row.medio_dia === true : medioDiaLocal[key] === true,
           counts: {
             CORR:  Number(row.corr)  || 0,
             PRECO: Number(row.preco) || 0,
@@ -1928,6 +2021,9 @@ async function handleAuth(e) {
         tv:   Number(entry.counts.TV)    || 0,
         inst: Number(entry.counts.INST)  || 0
       }];
+
+      // Solo enviar medio_dia si la columna existe (si no, Supabase rechaza el upsert)
+      if (medioDiaSupported) payload[0].medio_dia = entry.medioDia === true;
 
       let result;
       try {
@@ -1961,6 +2057,7 @@ async function handleAuth(e) {
       for (const type of Object.keys(TASK_VALUES)) {
         total += (entry.counts[type] || 0) * TASK_VALUES[type];
       }
+      if (entry.medioDia === true) total += MEDIO_DIA_BONUS;
       return total;
     }
 
@@ -2122,12 +2219,16 @@ async function handleAuth(e) {
         if (toggle) toggle.style.display = 'none';
         const toggleLic = document.getElementById('toggleLicencia');
         if (toggleLic) toggleLic.style.display = 'none';
+        const toggleMedio = document.getElementById('toggleMedioDia');
+        if (toggleMedio) toggleMedio.style.display = 'none';
+        const medioNote = document.getElementById('medioDiaNote');
+        if (medioNote) medioNote.style.display = 'none';
         return;
       }
 
       // Inicializar entrada si no existe (primer toque en un día nuevo)
       if (!data[selectedDay]) {
-        data[selectedDay] = { workDay: null, licencia: false, counts: { CORR: 0, PRECO: 0, PREV: 0, EI: 0, TV: 0, INST: 0 } };
+        data[selectedDay] = { workDay: null, licencia: false, medioDia: false, counts: { CORR: 0, PRECO: 0, PREV: 0, EI: 0, TV: 0, INST: 0 } };
       }
 
       const loadCard = document.getElementById('loadCard');
@@ -2136,12 +2237,16 @@ async function handleAuth(e) {
       if (toggleWorkDay) toggleWorkDay.style.display = 'flex';
       const toggleLicencia = document.getElementById('toggleLicencia');
       if (toggleLicencia) toggleLicencia.style.display = 'flex';
+      const toggleMedioDia = document.getElementById('toggleMedioDia');
+      if (toggleMedioDia) toggleMedioDia.style.display = 'flex';
 
       const dayEntry = data[selectedDay];
       const isLicencia = !!(dayEntry && dayEntry.licencia === true);
       if (loadCard) loadCard.classList.toggle('load-card--licencia', isLicencia);
       const licenciaNote = document.getElementById('licenciaNote');
       if (licenciaNote) licenciaNote.style.display = isLicencia ? 'block' : 'none';
+      const medioDiaNote = document.getElementById('medioDiaNote');
+      if (medioDiaNote) medioDiaNote.style.display = (!isLicencia && dayEntry && dayEntry.medioDia === true) ? 'block' : 'none';
 
       // Label de la fecha del día seleccionado (formato DD-MM-YYYY)
       const displayDate = keyToDisplay(selectedDay);
@@ -2231,6 +2336,17 @@ async function handleAuth(e) {
           <span class="detail-value" style="color:${color};">${count} = ${fmt(count * TASK_VALUES[type])} pts</span>
         `;
         table.appendChild(row);
+      }
+
+      // Bonus por descuento de medio día
+      if (entry.medioDia === true) {
+        const rowMedio = document.createElement('div');
+        rowMedio.innerHTML = `
+          <span class="detail-label">MEDIO DÍA</span>
+          <span class="detail-bar"><span class="detail-bar__fill" style="width:100%;background:var(--accent);"></span></span>
+          <span class="detail-value" style="color:var(--accent);">+${fmt(MEDIO_DIA_BONUS)} pts</span>
+        `;
+        table.appendChild(rowMedio);
       }
 
       // Si no hay carga en ningún tipo, mostrar "Sin carga"
@@ -2385,27 +2501,29 @@ async function handleAuth(e) {
     function monthTotals() {
       const totals = {};
       for (const type of Object.keys(TASK_VALUES)) totals[type] = 0;
+      let medioDiaDays = 0;
 
       const days = getMonthDays(currentYear, currentMonth).filter(d => d !== null);
       for (const [dayNum] of days) {
         const key = buildKey(currentYear, currentMonth, dayNum);
         const entry = data[key];
-        if (!entry || !entry.counts || entry.licencia === true) continue;
+        if (!entry || entry.licencia === true) continue;
+        if (entry.medioDia === true) medioDiaDays++;
+        if (!entry.counts) continue;
         for (const type of Object.keys(TASK_VALUES)) {
           totals[type] += Number(entry.counts[type]) || 0;
         }
       }
-      return totals;
+      return { totals, medioDiaDays };
     }
 
     function openMonthTotal() {
       const s = monthSummary();
       if (s.workDays === 0 || !(s.allWorkDaysLoaded || s.isPastMonth)) return;
 
-      const totals = monthTotals();
+      const { totals, medioDiaDays } = monthTotals();
       const list = document.getElementById('monthTotalList');
       if (!list) return;
-
       const title = document.getElementById('monthTotalTitle');
       const sub = document.getElementById('monthTotalSub');
       const grandEl = document.getElementById('monthTotalGrand');
@@ -2435,6 +2553,23 @@ async function handleAuth(e) {
             <span class="month-total-row__detail">${count} × ${fmt(TASK_VALUES[type])}</span>
           </span>
           <span class="month-total-row__pts" style="color:${TASK_COLORS[type]}">${fmt(pts)} pts</span>
+        `;
+        list.appendChild(row);
+      }
+
+      // Descuento medio día: suma fija por día marcado
+      if (medioDiaDays > 0) {
+        const bonus = medioDiaDays * MEDIO_DIA_BONUS;
+        grand += bonus;
+        const row = document.createElement('div');
+        row.className = 'month-total-row';
+        row.innerHTML = `
+          <span class="month-total-dot" style="background:var(--accent)"></span>
+          <span>
+            <span class="month-total-row__label">Descuento medio día</span>
+            <span class="month-total-row__detail">${medioDiaDays} × ${fmt(MEDIO_DIA_BONUS)}</span>
+          </span>
+          <span class="month-total-row__pts" style="color:var(--accent)">${fmt(bonus)} pts</span>
         `;
         list.appendChild(row);
       }
@@ -2516,6 +2651,19 @@ async function handleAuth(e) {
       if (licenciaText) licenciaText.textContent = isLicencia ? 'Licencia médica' : 'Marcar licencia médica';
       if (toggleLicencia) toggleLicencia.classList.toggle('active', isLicencia);
 
+      // Checklist de descuento medio día
+      const isMedioDia = !isLicencia && !!(entry && entry.medioDia === true);
+      const medioDiaIcon = document.getElementById('medioDiaIcon');
+      const medioDiaText = document.getElementById('medioDiaText');
+      const toggleMedioDia = document.getElementById('toggleMedioDia');
+      if (medioDiaIcon) medioDiaIcon.textContent = isMedioDia ? '✅' : '⬜';
+      if (medioDiaText) medioDiaText.textContent = 'Descuento medio día';
+      if (toggleMedioDia) {
+        toggleMedioDia.classList.toggle('active', isMedioDia);
+        toggleMedioDia.disabled = isLicencia;
+        toggleMedioDia.classList.toggle('is-disabled', isLicencia);
+      }
+
       // Si es feriado de facto: no mostrar opción de desmarcar (se muestra igual, el usuario decide)
     }
 
@@ -2535,10 +2683,10 @@ async function handleAuth(e) {
       if (!data[key]) {
         if (isDefaultWork) {
           // Lu-Vi: por defecto laborales → workDay = true
-          data[key] = { workDay: true, licencia: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
+          data[key] = { workDay: true, licencia: false, medioDia: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
         } else {
           // Sa/Do: por defecto no laborales → workDay = false
-          data[key] = { workDay: false, licencia: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
+          data[key] = { workDay: false, licencia: false, medioDia: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
         }
         saveData();
         renderAll();
@@ -2549,6 +2697,8 @@ async function handleAuth(e) {
       if (data[key].workDay) {
         // Estaba marcado como laboral → desmarcar (= false = usar default)
         data[key].workDay = false;
+        data[key].medioDia = false;
+        if (!medioDiaSupported) marcarMedioDiaLocal(key, false);
       } else {
         // No estaba marcado (false/null) → marcar como laboral (= true)
         data[key].workDay = true;
@@ -2567,10 +2717,40 @@ async function handleAuth(e) {
       if (!key) return;
 
       if (!data[key]) {
-        data[key] = { workDay: null, licencia: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
+        data[key] = { workDay: null, licencia: false, medioDia: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
       }
 
       data[key].licencia = !data[key].licencia;
+      if (data[key].licencia) {
+        data[key].medioDia = false;
+        if (!medioDiaSupported) marcarMedioDiaLocal(key, false);
+      }
+      saveData();
+      renderAll();
+    }
+
+    /* =========================================================
+       DESCUENTO MEDIO DÍA
+       ========================================================= */
+
+    function toggleMedioDia(dateStr = null) {
+      const key = dateStr || selectedDay;
+      if (!key) return;
+
+      if (!data[key]) {
+        data[key] = { workDay: null, licencia: false, medioDia: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
+      }
+
+      // La licencia médica manda: ese día ya cuenta 0
+      if (data[key].licencia === true) return;
+
+      data[key].medioDia = !data[key].medioDia;
+
+      // Un día con descuento de medio día es, por definición, un día laboral
+      if (data[key].medioDia) data[key].workDay = true;
+
+      if (!medioDiaSupported) marcarMedioDiaLocal(key, data[key].medioDia);
+
       saveData();
       renderAll();
     }
@@ -2607,6 +2787,13 @@ async function handleAuth(e) {
         });
       }
 
+      const medioDiaBtn = document.getElementById('toggleMedioDia');
+      if (medioDiaBtn) {
+        medioDiaBtn.addEventListener('click', () => {
+          toggleMedioDia(selectedDay);
+        });
+      }
+
       // Total del mes: abrir / cerrar modal
       const monthTotalBtn = document.getElementById('monthTotalBtn');
       if (monthTotalBtn) monthTotalBtn.addEventListener('click', openMonthTotal);
@@ -2638,7 +2825,7 @@ async function handleAuth(e) {
 
       // Crear entrada si no existe
       if (!data[selectedDay]) {
-        data[selectedDay] = { workDay: null, licencia: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
+        data[selectedDay] = { workDay: null, licencia: false, medioDia: false, counts: { CORR:0, PRECO:0, PREV:0, EI:0, TV:0, INST:0 } };
       }
 
       const entry = data[selectedDay];
