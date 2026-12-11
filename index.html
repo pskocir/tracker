@@ -1929,7 +1929,7 @@ async function handleAuth(e) {
       const map = leerMedioDiaLocal();
       const keys = Object.keys(map).filter(k => map[k]);
       if (!keys.length) return;
-      const rows = keys.map(key => ({ user_id: currentUser.id, day: key, medio_dia: true }));
+      const rows = keys.map(key => ({ user_id: currentUser.id, day: key, work_day: true, medio_dia: true }));
       const { error } = await supabase
         .from('tasks')
         .upsert(rows, { onConflict: ['user_id', 'day'] });
