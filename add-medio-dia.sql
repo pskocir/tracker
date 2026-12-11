@@ -2,8 +2,8 @@
 -- add-medio-dia.sql — Agregar "Descuento medio día"
 --
 -- Agrega la columna `medio_dia` (boolean) a public.tasks.
--- Cuando está en true, la app suma 3,5 puntos al total del día
--- (por ejemplo: 3 puntos cargados + 3,5 = 6,5 para el promedio).
+-- Cuando está en true, la app resta 0,5 días al divisor del promedio
+-- (por ejemplo: un mes de 18 días laborales con 1 medio día queda en 17,5).
 -- NO borra ni modifica datos: las filas existentes quedan en false.
 -- Es idempotente y transaccional.
 --

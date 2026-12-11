@@ -1493,7 +1493,7 @@
         </div>
 
         <div class="medio-dia-note" id="medioDiaNote" style="display:none;">
-          ⏱️ Descuento medio día: se suman <strong>3,5</strong> puntos al total de este día.
+          ⏱️ Descuento medio día: este día computa <strong>0,5 días</strong> para el promedio.
         </div>
 
         <div class="load-grid" id="loadGrid">
@@ -1604,8 +1604,8 @@
     // Referencia de meta
     const REFERENCE_POINTS = 7;
 
-    // Puntos que se suman a un día con "Descuento medio día"
-    const MEDIO_DIA_BONUS = 3.5;
+    // Cada "Descuento medio día" resta 0,5 días al divisor del promedio
+    const MEDIO_DIA_DIAS = 0.5;
 
     // Clave para datos temporales (ya no se usa persistencia)
     const _TMP_KEY = 'rendimiento_mensual_tmp';
@@ -1846,6 +1846,11 @@ async function handleAuth(e) {
       return Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    /** Formatea días con hasta 1 decimal (18 → "18", 17.5 → "17,5") */
+    function fmtDias(n) {
+      return Number(n).toLocaleString('es-AR', { maximumFractionDigits: 1 });
+    }
+
     /** Devuelve los días del mes dado como arrays [díaDelMes, díaSemanaISO(1=Lu..7=Do)] */
     function getMonthDays(year, month) {
       const days = [];
@@ -2057,7 +2062,6 @@ async function handleAuth(e) {
       for (const type of Object.keys(TASK_VALUES)) {
         total += (entry.counts[type] || 0) * TASK_VALUES[type];
       }
-      if (entry.medioDia === true) total += MEDIO_DIA_BONUS;
       return total;
     }
 
@@ -2069,8 +2073,9 @@ async function handleAuth(e) {
 
       let totalPts = 0;
       let workDayCountTotal = 0;       // todos los días laborales del mes (incluye licencias)
-      let loadedDayCount = 0;          // días que cuentan para el promedio (carga > 0 o licencia)
+      let loadedDayCount = 0;          // días laborales con datos (carga, licencia o medio día)
       let licencias = 0;               // días con licencia médica
+      let medioDiaDays = 0;            // días laborales con descuento de medio día
       let allWorkDaysLoaded = false;   // ¿Ya se completaron todos los días laborales?
 
       for (const [dayNum] of realDays) {
@@ -2083,16 +2088,13 @@ async function handleAuth(e) {
 
         const pts = dayPoints(entry);
         totalPts += pts;
-      }
 
-      // Contar días que cuentan para el promedio.
-      // La licencia médica cuenta como día cargado con 0 puntos (perjudica el promedio).
-      for (const [dayNum] of realDays) {
-        const key = `${currentYear}-${String(currentMonth + 1).padStart(2,'0')}-${String(dayNum).padStart(2,'0')}`;
-        const entry = data[key];
-
-        if (isWorkDay(key, entry) && ((entry && entry.licencia === true) || dayPoints(entry) > 0)) {
-          loadedDayCount++;
+        if (wd) {
+          const esLicencia = !!(entry && entry.licencia === true);
+          const esMedioDia = !esLicencia && !!(entry && entry.medioDia === true);
+          if (esMedioDia) medioDiaDays++;
+          // La licencia y el medio día cuentan como día cargado aunque no tengan puntos
+          if (esLicencia || esMedioDia || pts > 0) loadedDayCount++;
         }
       }
 
@@ -2105,21 +2107,29 @@ async function handleAuth(e) {
       const lastDayKey = buildKey(currentYear, currentMonth, realDays[realDays.length - 1][0]);
       const isPastMonth = todayKey > lastDayKey;
 
-      // Promedio = total acumulado / días laborables con valores cargados (> 0)
-      const avg = loadedDayCount > 0 ? totalPts / loadedDayCount : 0;
+      // Cada medio día descuenta 0,5 días del divisor.
+      // Ej.: 18 días laborales con 1 medio día → 17,5 días para promediar.
+      const effectiveLoadedDays = loadedDayCount - MEDIO_DIA_DIAS * medioDiaDays;
+      const effectiveWorkDays = workDayCountTotal - MEDIO_DIA_DIAS * medioDiaDays;
 
-      // Ventaja sobre los 7 puntos de referencia (se calcula con todos los días laborales)
-      const refTotal = REFERENCE_POINTS * workDayCountTotal;
+      // Promedio = total acumulado / días efectivos computados
+      const avg = effectiveLoadedDays > 0 ? totalPts / effectiveLoadedDays : 0;
+
+      // Ventaja sobre los 7 puntos de referencia (con los días efectivos del mes)
+      const refTotal = REFERENCE_POINTS * effectiveWorkDays;
       let advantage = totalPts - refTotal;
 
       return {
         total: totalPts,
         avg: avg,
-        workDays: workDayCountTotal,           // total del mes
-        loadedDays: loadedDayCount,            // días cargados
+        workDays: workDayCountTotal,           // días laborales del calendario
+        effectiveWorkDays: effectiveWorkDays,  // días laborales menos descuentos
+        loadedDays: loadedDayCount,            // días laborales cargados
+        effectiveLoadedDays: effectiveLoadedDays, // divisor real del promedio
         allWorkDaysLoaded: allWorkDaysLoaded,  // ¿cierre de mes?
         isPastMonth: isPastMonth,              // ¿el mes visible ya terminó?
         licencias: licencias,                  // días con licencia médica
+        medioDiaDays: medioDiaDays,            // días con descuento medio día
         realDays: realDays.length,
         advantage: advantage,                  // + está sobre la meta, 0 igual, - debajo
         referenceTotal: refTotal
@@ -2338,13 +2348,13 @@ async function handleAuth(e) {
         table.appendChild(row);
       }
 
-      // Bonus por descuento de medio día
+      // Descuento de medio día: computa 0,5 días para el promedio
       if (entry.medioDia === true) {
         const rowMedio = document.createElement('div');
         rowMedio.innerHTML = `
           <span class="detail-label">MEDIO DÍA</span>
-          <span class="detail-bar"><span class="detail-bar__fill" style="width:100%;background:var(--accent);"></span></span>
-          <span class="detail-value" style="color:var(--accent);">+${fmt(MEDIO_DIA_BONUS)} pts</span>
+          <span class="detail-bar"><span class="detail-bar__fill" style="width:50%;background:var(--accent);"></span></span>
+          <span class="detail-value" style="color:var(--accent);">computa ${fmtDias(MEDIO_DIA_DIAS)} días</span>
         `;
         table.appendChild(rowMedio);
       }
@@ -2386,7 +2396,10 @@ async function handleAuth(e) {
           const avgEl = document.getElementById('avgDisplay');
           if (avgEl) avgEl.after(finalNote);
         }
-        finalNote.textContent = `● Promedio Final (${s.loadedDays} de ${s.workDays} días cargados)`;
+        const medioTxt = s.medioDiaDays > 0
+          ? ` · ${s.medioDiaDays} medio día${s.medioDiaDays > 1 ? 's' : ''}`
+          : '';
+        finalNote.textContent = `● Promedio Final (${fmtDias(s.effectiveLoadedDays)} días computados de ${s.workDays}${medioTxt})`;
       } else {
         // Eliminar nota si desaparecimos la condición
         const existingFinal = document.getElementById('finalAverage');
@@ -2402,12 +2415,17 @@ async function handleAuth(e) {
 
       // Días laborales y cargados
       const workDaysDisplay = document.getElementById('workDaysDisplay');
-      if (workDaysDisplay) workDaysDisplay.textContent = s.loadedDays > 0 && !s.allWorkDaysLoaded
-        ? `${s.loadedDays} de ${s.workDays}`
-        : s.workDays;
+      if (workDaysDisplay) {
+        if (s.loadedDays > 0 && !s.allWorkDaysLoaded) {
+          workDaysDisplay.textContent = `${s.loadedDays} de ${s.workDays}`;
+        } else {
+          // Al cerrar el mes, mostrar los días efectivos (descuenta los medios días)
+          workDaysDisplay.textContent = fmtDias(s.effectiveWorkDays);
+        }
+      }
 
-      // Meta: promedio 7 pts/día
-      const targetTotal = REFERENCE_POINTS * s.workDays;     // ej: 7 × 23 = 161
+      // Meta: promedio 7 pts/día sobre los días efectivos del mes
+      const targetTotal = REFERENCE_POINTS * s.effectiveWorkDays;
       const gap = targetTotal - s.total;                     // positivo=faltan al cierre, negativo=ya superaste toda la meta del mes
 
       const advContainer = document.getElementById('advantageContainer');
@@ -2441,14 +2459,14 @@ async function handleAuth(e) {
         </span>`;
       } else if (s.avg >= REFERENCE_POINTS) {
         // Tu promedio actual ya alcanzó o superó el 7
-        const ptsOver = s.total - (REFERENCE_POINTS * s.loadedDays); // cuánto pasaste de 7 en los cargados
+        const ptsOver = s.total - (REFERENCE_POINTS * s.effectiveLoadedDays); // cuánto pasaste de 7 en los días computados
         if (ptsOver >= -0.01 && ptsOver < 0.01) {
           advContainer.innerHTML = `<span class="advantage-badge neutral" id="advBadge">
             ● Meta del ${REFERENCE_POINTS} alcanzada con lo cargado — Promedio: ${s.avg.toFixed(2)}
           </span>`;
         } else if (ptsOver >= 0.01) {
           advContainer.innerHTML = `<span class="advantage-badge up" id="advBadge">
-            ▲ Promedio ${s.avg.toFixed(2)} — pasaste la meta de ${(REFERENCE_POINTS * s.loadedDays).toFixed(2)} puntos con lo cargado
+            ▲ Promedio ${s.avg.toFixed(2)} — pasaste la meta de ${(REFERENCE_POINTS * s.effectiveLoadedDays).toFixed(2)} puntos con lo cargado
           </span>`;
         } else {
           // avg >= 7 pero ptsOver < 0 es raro (rounding), mostramos igual
@@ -2501,27 +2519,24 @@ async function handleAuth(e) {
     function monthTotals() {
       const totals = {};
       for (const type of Object.keys(TASK_VALUES)) totals[type] = 0;
-      let medioDiaDays = 0;
 
       const days = getMonthDays(currentYear, currentMonth).filter(d => d !== null);
       for (const [dayNum] of days) {
         const key = buildKey(currentYear, currentMonth, dayNum);
         const entry = data[key];
-        if (!entry || entry.licencia === true) continue;
-        if (entry.medioDia === true) medioDiaDays++;
-        if (!entry.counts) continue;
+        if (!entry || !entry.counts || entry.licencia === true) continue;
         for (const type of Object.keys(TASK_VALUES)) {
           totals[type] += Number(entry.counts[type]) || 0;
         }
       }
-      return { totals, medioDiaDays };
+      return totals;
     }
 
     function openMonthTotal() {
       const s = monthSummary();
       if (s.workDays === 0 || !(s.allWorkDaysLoaded || s.isPastMonth)) return;
 
-      const { totals, medioDiaDays } = monthTotals();
+      const totals = monthTotals();
       const list = document.getElementById('monthTotalList');
       if (!list) return;
       const title = document.getElementById('monthTotalTitle');
@@ -2534,7 +2549,10 @@ async function handleAuth(e) {
         const licTxt = s.licencias > 0
           ? ` · ${s.licencias} licencia${s.licencias > 1 ? 's' : ''}`
           : '';
-        sub.textContent = `${s.loadedDays} de ${s.workDays} días laborales cargados${licTxt}`;
+        const medioTxt = s.medioDiaDays > 0
+          ? ` · ${s.medioDiaDays} medio día${s.medioDiaDays > 1 ? 's' : ''}`
+          : '';
+        sub.textContent = `${s.loadedDays} de ${s.workDays} días laborales cargados${licTxt}${medioTxt}`;
       }
 
       list.innerHTML = '';
@@ -2557,26 +2575,9 @@ async function handleAuth(e) {
         list.appendChild(row);
       }
 
-      // Descuento medio día: suma fija por día marcado
-      if (medioDiaDays > 0) {
-        const bonus = medioDiaDays * MEDIO_DIA_BONUS;
-        grand += bonus;
-        const row = document.createElement('div');
-        row.className = 'month-total-row';
-        row.innerHTML = `
-          <span class="month-total-dot" style="background:var(--accent)"></span>
-          <span>
-            <span class="month-total-row__label">Descuento medio día</span>
-            <span class="month-total-row__detail">${medioDiaDays} × ${fmt(MEDIO_DIA_BONUS)}</span>
-          </span>
-          <span class="month-total-row__pts" style="color:var(--accent)">${fmt(bonus)} pts</span>
-        `;
-        list.appendChild(row);
-      }
-
       if (grandEl) grandEl.textContent = fmt(grand);
       if (metaEl) {
-        const target = REFERENCE_POINTS * s.workDays;
+        const target = REFERENCE_POINTS * s.effectiveWorkDays;
         const diff = grand - target;
         const sign = diff >= 0 ? '+' : '−';
         metaEl.textContent = `Promedio: ${fmt(s.avg)} · Meta del mes: ${fmt(target)} · Diferencia: ${sign}${fmt(Math.abs(diff))}`;

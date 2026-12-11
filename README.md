@@ -35,6 +35,8 @@ Solo hace falta si cambia el frontend.
 | `add-medio-dia.sql` | Al agregar "Descuento medio día" | Agrega columna `medio_dia` (boolean), sin tocar datos |
 | `fix-defaults.sql` | **OBSOLETO** | No ejecutar después de la migración de auth |
 
+> **Descuento medio día:** cada día marcado resta 0,5 días al divisor del promedio y a la meta del mes. Ejemplo: 18 días laborales con 1 medio día → el promedio se divide por 17,5.
+
 ### Base ya existente
 
 Ejecutar **solo** `secure-rls.sql` en Supabase → SQL Editor.
