@@ -2417,7 +2417,8 @@ async function handleAuth(e) {
       const workDaysDisplay = document.getElementById('workDaysDisplay');
       if (workDaysDisplay) {
         if (s.loadedDays > 0 && !s.allWorkDaysLoaded) {
-          workDaysDisplay.textContent = `${s.loadedDays} de ${s.workDays}`;
+          // Mostrar días efectivos: cada medio día descuenta 0,5
+          workDaysDisplay.textContent = `${fmtDias(s.effectiveLoadedDays)} de ${fmtDias(s.effectiveWorkDays)}`;
         } else {
           // Al cerrar el mes, mostrar los días efectivos (descuenta los medios días)
           workDaysDisplay.textContent = fmtDias(s.effectiveWorkDays);
@@ -2509,7 +2510,7 @@ async function handleAuth(e) {
       if (hint) {
         hint.textContent = ready
           ? 'Listo — tocá para ver el detalle completo.'
-          : `Se habilita al completar los días laborales (${s ? s.loadedDays : 0} de ${s ? s.workDays : 0}).`;
+          : `Se habilita al completar los días laborales (${fmtDias(s ? s.effectiveLoadedDays : 0)} de ${fmtDias(s ? s.effectiveWorkDays : 0)}).`;
         hint.classList.toggle('ready', ready);
       }
       if (!ready) closeMonthTotal();
@@ -2552,7 +2553,7 @@ async function handleAuth(e) {
         const medioTxt = s.medioDiaDays > 0
           ? ` · ${s.medioDiaDays} medio día${s.medioDiaDays > 1 ? 's' : ''}`
           : '';
-        sub.textContent = `${s.loadedDays} de ${s.workDays} días laborales cargados${licTxt}${medioTxt}`;
+        sub.textContent = `${fmtDias(s.effectiveLoadedDays)} de ${fmtDias(s.effectiveWorkDays)} días computados${licTxt}${medioTxt}`;
       }
 
       list.innerHTML = '';
